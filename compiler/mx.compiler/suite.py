@@ -225,6 +225,45 @@ suite = {
       ],
     },
 
+    "jdk.graal.compiler.core.riscv64" : {
+      "subDir" : "src",
+      "sourceDirs" : ["src"],
+      "dependencies" : [
+        "jdk.graal.compiler",
+      ],
+      "checkPackagePrefix": "false",
+      "checkstyle" : "jdk.graal.compiler",
+      "javaCompliance" : "21+",
+      "workingSets" : "Graal,RISCV64",
+      "jacoco" : "include",
+    },
+
+    "jdk.graal.compiler.hotspot.riscv64" : {
+      "subDir" : "src",
+      "sourceDirs" : ["src"],
+      "dependencies" : [
+        "jdk.graal.compiler",
+        "jdk.graal.compiler.core.riscv64",
+      ],
+      "requiresConcealed" : {
+        "jdk.internal.vm.ci" : [
+          "jdk.vm.ci.code",
+          "jdk.vm.ci.hotspot",
+          "jdk.vm.ci.hotspot.riscv64",
+          "jdk.vm.ci.meta",
+          "jdk.vm.ci.riscv64",
+        ],
+      },
+      "annotationProcessors" : [
+        "GRAAL_PROCESSOR",
+      ],
+      "checkPackagePrefix": "false",
+      "checkstyle" : "jdk.graal.compiler",
+      "javaCompliance" : "21+",
+      "workingSets" : "Graal,HotSpot,RISCV64",
+      "jacoco" : "include",
+    },
+
     "jdk.graal.compiler.processor" : {
       "subDir" : "src",
       "sourceDirs" : ["src"],
@@ -699,6 +738,8 @@ suite = {
       "subDir" : "src",
       "dependencies" : [
         "jdk.graal.compiler",
+        "jdk.graal.compiler.core.riscv64",
+        "jdk.graal.compiler.hotspot.riscv64",
         "GRAAL_VERSION",
       ],
       "distDependencies" : [

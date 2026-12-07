@@ -27,8 +27,6 @@ package jdk.graal.compiler.hotspot.riscv64;
 import java.util.ArrayList;
 import java.util.List;
 
-import jdk.graal.compiler.core.common.alloc.RegisterAllocationConfig;
-import jdk.graal.compiler.debug.GraalError;
 import jdk.graal.compiler.hotspot.GraalHotSpotVMConfig;
 import jdk.graal.compiler.hotspot.HotSpotBackend;
 import jdk.graal.compiler.hotspot.HotSpotBackendFactory;
@@ -47,7 +45,6 @@ import jdk.graal.compiler.hotspot.meta.HotSpotSnippetReflectionProvider;
 import jdk.graal.compiler.hotspot.meta.HotSpotSuitesProvider;
 import jdk.graal.compiler.hotspot.word.HotSpotWordTypes;
 import jdk.graal.compiler.java.DefaultSuitesCreator;
-import jdk.graal.compiler.lir.framemap.ReferenceMapBuilder;
 import jdk.graal.compiler.nodes.StructuredGraph;
 import jdk.graal.compiler.nodes.gc.BarrierSet;
 import jdk.graal.compiler.nodes.graphbuilderconf.GraphBuilderConfiguration.Plugins;
@@ -101,17 +98,7 @@ public class RISCV64HotSpotBackendFactory extends HotSpotBackendFactory {
 
     @Override
     protected HotSpotBackend createBackend(GraalHotSpotVMConfig config, HotSpotGraalRuntimeProvider runtime, HotSpotProviders providers) {
-        return new HotSpotBackend(runtime, providers) {
-            @Override
-            public RegisterAllocationConfig newRegisterAllocationConfig(RegisterConfig registerConfig, String[] allocationRestrictedTo, Object stub) {
-                throw GraalError.unimplementedOverride();
-            }
-
-            @Override
-            public ReferenceMapBuilder newReferenceMapBuilder(int totalFrameSize) {
-                throw GraalError.unimplementedOverride();
-            }
-        };
+        return new RISCV64HotSpotBackend(runtime, providers);
     }
 
     @Override
