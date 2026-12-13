@@ -157,6 +157,9 @@ def get_hsdis_lib() -> str:
     hsdis_lib_file = join(hsdis_lib_path, hsdis_lib_files[0])
     return hsdis_lib_file
 
+def is_hsdis_supported() -> bool:
+    return not mx.library('HSDIS').optional
+
 def hsdis(args):
     """download the hsdis library and copy it to a specific dir or to the current JDK
 

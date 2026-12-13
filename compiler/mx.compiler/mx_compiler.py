@@ -915,7 +915,8 @@ class GraalUnittestConfig(mx_unittest.MxUnittestConfig):
         vmArgs.append('-Dpolyglot.engine.AllowExperimentalOptions=true')
 
         # Add support for PanamaDisassemblerVisitor
-        vmArgs.append(f"-Dtest.jdk.graal.compiler.disassembler.path={mx_graal_tools.get_hsdis_lib()}")
+        if mx_graal_tools.is_hsdis_supported():
+            vmArgs.append(f"-Dtest.jdk.graal.compiler.disassembler.path={mx_graal_tools.get_hsdis_lib()}")
         vmArgs.append("--enable-native-access=ALL-UNNAMED")
 
         # Command line arguments for jdk.graal.compiler.truffle.test.ConstantOptionKeyPartialEvaluationTest
