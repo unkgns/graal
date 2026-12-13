@@ -45,13 +45,13 @@ import jdk.graal.compiler.hotspot.meta.HotSpotSnippetReflectionProvider;
 import jdk.graal.compiler.hotspot.meta.HotSpotSuitesProvider;
 import jdk.graal.compiler.hotspot.word.HotSpotWordTypes;
 import jdk.graal.compiler.java.DefaultSuitesCreator;
-import jdk.graal.compiler.nodes.StructuredGraph;
+import jdk.graal.compiler.core.riscv64.RISCV64AddressLoweringByUse;
 import jdk.graal.compiler.nodes.gc.BarrierSet;
 import jdk.graal.compiler.nodes.graphbuilderconf.GraphBuilderConfiguration.Plugins;
 import jdk.graal.compiler.nodes.spi.CoreProviders;
 import jdk.graal.compiler.options.OptionValues;
 import jdk.graal.compiler.phases.BasePhase;
-import jdk.graal.compiler.phases.common.AddressLoweringPhase;
+import jdk.graal.compiler.phases.common.AddressLoweringByUsePhase;
 import jdk.graal.compiler.phases.tiers.CompilerConfiguration;
 import jdk.graal.compiler.serviceprovider.ServiceProvider;
 import jdk.vm.ci.code.Register;
@@ -112,19 +112,11 @@ public class RISCV64HotSpotBackendFactory extends HotSpotBackendFactory {
         return new RISCV64HotSpotForeignCallsProvider(jvmciRuntime, graalRuntime, metaAccess, codeCache, wordTypes, nativeABICallerSaveRegisters);
     }
 
-    public static class EmptyAddressLoweringPhase extends AddressLoweringPhase {
-
-        @Override
-        protected void run(StructuredGraph graph, CoreProviders context) {
-            // Do nothing
-        }
-    }
-
     @Override
     protected HotSpotSuitesProvider createSuites(GraalHotSpotVMConfig config, HotSpotGraalRuntimeProvider runtime, CompilerConfiguration compilerConfiguration, Plugins plugins,
                     HotSpotRegistersProvider registers, OptionValues options) {
         DefaultSuitesCreator suitesCreator = new RISCV64HotSpotSuitesCreator(compilerConfiguration, plugins);
-        BasePhase<CoreProviders> addressLoweringPhase = new EmptyAddressLoweringPhase();
+        BasePhase<CoreProviders> addressLoweringPhase = new AddressLoweringByUsePhase(new RISCV64AddressLoweringByUse());
         return new AddressLoweringHotSpotSuitesProvider(suitesCreator, config, runtime, addressLoweringPhase);
     }
 

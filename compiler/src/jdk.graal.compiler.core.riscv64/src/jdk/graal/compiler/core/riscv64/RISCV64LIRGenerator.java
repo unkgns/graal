@@ -39,6 +39,7 @@ import jdk.graal.compiler.lir.Variable;
 import jdk.graal.compiler.lir.gen.LIRGenerationResult;
 import jdk.graal.compiler.lir.gen.LIRGenerator;
 import jdk.graal.compiler.lir.gen.MoveFactory;
+import jdk.graal.compiler.lir.riscv64.RISCV64AddressValue;
 import jdk.graal.compiler.phases.util.Providers;
 import jdk.vm.ci.code.Register;
 import jdk.vm.ci.code.StackSlot;
@@ -67,6 +68,13 @@ public abstract class RISCV64LIRGenerator extends LIRGenerator {
             default:
                 return kind;
         }
+    }
+
+    public RISCV64AddressValue asAddressValue(Value address) {
+        if (address instanceof RISCV64AddressValue addressValue) {
+            return addressValue;
+        }
+        return new RISCV64AddressValue(address.getValueKind(), asAllocatable(address), Value.ILLEGAL, 0);
     }
 
     private static <T> T unsupported(String operation) {

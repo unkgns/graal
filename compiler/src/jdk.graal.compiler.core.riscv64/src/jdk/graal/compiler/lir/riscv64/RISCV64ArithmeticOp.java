@@ -31,13 +31,36 @@ import jdk.graal.compiler.asm.riscv64.RISCV64Assembler;
 import jdk.graal.compiler.lir.LIRInstructionClass;
 import jdk.graal.compiler.lir.Opcode;
 import jdk.graal.compiler.lir.asm.CompilationResultBuilder;
+import jdk.vm.ci.code.Register;
 import jdk.vm.ci.meta.AllocatableValue;
+import jdk.vm.ci.riscv64.RISCV64;
 
 public final class RISCV64ArithmeticOp {
 
     public enum Op {
         ADD,
-        ADDW
+        ADDW,
+        SUB,
+        SUBW,
+        MUL,
+        MULW,
+        DIV,
+        DIVW,
+        DIVU,
+        DIVUW,
+        REM,
+        REMW,
+        REMU,
+        REMUW,
+        AND,
+        OR,
+        XOR,
+        SLL,
+        SLLW,
+        SRL,
+        SRLW,
+        SRA,
+        SRAW
     }
 
     @Opcode("BINARY")
@@ -66,8 +89,155 @@ public final class RISCV64ArithmeticOp {
                 case ADDW:
                     masm.addw(asRegister(result), asRegister(left), asRegister(right));
                     break;
+                case SUB:
+                    masm.sub(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SUBW:
+                    masm.subw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case MUL:
+                    masm.mul(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case MULW:
+                    masm.mulw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case DIV:
+                    masm.div(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case DIVW:
+                    masm.divw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case DIVU:
+                    masm.divu(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case DIVUW:
+                    masm.divuw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case REM:
+                    masm.rem(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case REMW:
+                    masm.remw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case REMU:
+                    masm.remu(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case REMUW:
+                    masm.remuw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case AND:
+                    masm.and(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case OR:
+                    masm.or(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case XOR:
+                    masm.xor(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SLL:
+                    masm.sll(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SLLW:
+                    masm.sllw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SRL:
+                    masm.srl(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SRLW:
+                    masm.srlw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SRA:
+                    masm.sra(asRegister(result), asRegister(left), asRegister(right));
+                    break;
+                case SRAW:
+                    masm.sraw(asRegister(result), asRegister(left), asRegister(right));
+                    break;
                 default:
                     throw new IllegalStateException(op.name());
+            }
+        }
+    }
+
+    @Opcode("NEGATE")
+    public static final class NegateOp extends RISCV64LIRInstruction {
+        public static final LIRInstructionClass<NegateOp> TYPE = LIRInstructionClass.create(NegateOp.class);
+
+        private final boolean word;
+        @Def({REG}) private AllocatableValue result;
+        @Use({REG}) private AllocatableValue input;
+
+        public NegateOp(boolean word, AllocatableValue result, AllocatableValue input) {
+            super(TYPE);
+            this.word = word;
+            this.result = result;
+            this.input = input;
+        }
+
+        @Override
+        protected void emitCode(CompilationResultBuilder crb, RISCV64Assembler masm) {
+            Register dst = asRegister(result);
+            Register src = asRegister(input);
+            if (word) {
+                masm.subw(dst, RISCV64.x0, src);
+            } else {
+                masm.sub(dst, RISCV64.x0, src);
+            }
+        }
+    }
+
+    @Opcode("NOT")
+    public static final class NotOp extends RISCV64LIRInstruction {
+        public static final LIRInstructionClass<NotOp> TYPE = LIRInstructionClass.create(NotOp.class);
+
+        @Def({REG}) private AllocatableValue result;
+        @Use({REG}) private AllocatableValue input;
+
+        public NotOp(AllocatableValue result, AllocatableValue input) {
+            super(TYPE);
+            this.result = result;
+            this.input = input;
+        }
+
+        @Override
+        protected void emitCode(CompilationResultBuilder crb, RISCV64Assembler masm) {
+            masm.xori(asRegister(result), asRegister(input), -1);
+        }
+    }
+
+    @Opcode("EXTEND")
+    public static final class ExtendOp extends RISCV64LIRInstruction {
+        public static final LIRInstructionClass<ExtendOp> TYPE = LIRInstructionClass.create(ExtendOp.class);
+
+        private final int fromBits;
+        private final boolean signExtend;
+        @Def({REG}) private AllocatableValue result;
+        @Use({REG}) private AllocatableValue input;
+
+        public ExtendOp(AllocatableValue result, AllocatableValue input, int fromBits, boolean signExtend) {
+            super(TYPE);
+            assert fromBits > 0 && fromBits <= 64 : fromBits;
+            this.result = result;
+            this.input = input;
+            this.fromBits = fromBits;
+            this.signExtend = signExtend;
+        }
+
+        @Override
+        protected void emitCode(CompilationResultBuilder crb, RISCV64Assembler masm) {
+            Register dst = asRegister(result);
+            Register src = asRegister(input);
+            int shift = 64 - fromBits;
+            if (fromBits == 64) {
+                if (!dst.equals(src)) {
+                    masm.add(dst, src, RISCV64.x0);
+                }
+            } else {
+                masm.slli(dst, src, shift);
+                if (signExtend) {
+                    masm.srai(dst, dst, shift);
+                } else {
+                    masm.srli(dst, dst, shift);
+                }
             }
         }
     }

@@ -29,10 +29,13 @@ import jdk.graal.compiler.core.common.calc.FloatConvert;
 import jdk.graal.compiler.core.common.memory.MemoryExtendKind;
 import jdk.graal.compiler.core.common.memory.MemoryOrderMode;
 import jdk.graal.compiler.debug.GraalError;
+import jdk.graal.compiler.lir.CastValue;
 import jdk.graal.compiler.lir.LIRFrameState;
 import jdk.graal.compiler.lir.Variable;
 import jdk.graal.compiler.lir.gen.ArithmeticLIRGenerator;
+import jdk.graal.compiler.lir.riscv64.RISCV64AddressValue;
 import jdk.graal.compiler.lir.riscv64.RISCV64ArithmeticOp;
+import jdk.graal.compiler.lir.riscv64.RISCV64MemoryOp;
 import jdk.vm.ci.meta.AllocatableValue;
 import jdk.vm.ci.meta.PlatformKind;
 import jdk.vm.ci.meta.Value;
@@ -40,9 +43,14 @@ import jdk.vm.ci.meta.ValueKind;
 import jdk.vm.ci.riscv64.RISCV64Kind;
 
 /**
- * M1 arithmetic support. Only integer addition is implemented.
+ * Scalar integer arithmetic support for the M1 RISC-V backend.
  */
 public class RISCV64ArithmeticLIRGenerator extends ArithmeticLIRGenerator {
+
+    @Override
+    public RISCV64LIRGenerator getLIRGen() {
+        return (RISCV64LIRGenerator) super.getLIRGen();
+    }
 
     private static <T> T unsupported(String operation) {
         throw GraalError.unimplemented(String.format("%s is not implemented in the M1 RISC-V backend", operation));
@@ -53,29 +61,43 @@ public class RISCV64ArithmeticLIRGenerator extends ArithmeticLIRGenerator {
         return ((RISCV64Kind) kind).isInteger();
     }
 
-    @Override
-    protected Variable emitAdd(LIRKind resultKind, Value a, Value b, boolean setFlags) {
-        GraalError.guarantee(!setFlags, "Flag-setting addition is not implemented in M1");
-        GraalError.guarantee(isNumericInteger(a.getPlatformKind()) && isNumericInteger(b.getPlatformKind()), "M1 only supports integer addition: %s + %s", a, b);
+    private Variable emitBinary(LIRKind resultKind, RISCV64ArithmeticOp.Op longOp, RISCV64ArithmeticOp.Op wordOp, Value a, Value b) {
+        GraalError.guarantee(isNumericInteger(a.getPlatformKind()) && isNumericInteger(b.getPlatformKind()), "Expected integer operands: %s, %s", a, b);
         Variable result = getLIRGen().newVariable(resultKind);
-        RISCV64ArithmeticOp.Op op = resultKind.getPlatformKind() == RISCV64Kind.DWORD ? RISCV64ArithmeticOp.Op.ADDW : RISCV64ArithmeticOp.Op.ADD;
+        RISCV64ArithmeticOp.Op op = resultKind.getPlatformKind() == RISCV64Kind.DWORD ? wordOp : longOp;
         getLIRGen().append(new RISCV64ArithmeticOp.BinaryOp(op, result, asAllocatable(a), asAllocatable(b)));
         return result;
     }
 
+    private static boolean isWordResult(LIRKind kind) {
+        return kind.getPlatformKind() == RISCV64Kind.DWORD;
+    }
+
+    @Override
+    protected Variable emitAdd(LIRKind resultKind, Value a, Value b, boolean setFlags) {
+        GraalError.guarantee(!setFlags, "Flag-setting addition is not implemented in M1");
+        return emitBinary(resultKind, RISCV64ArithmeticOp.Op.ADD, RISCV64ArithmeticOp.Op.ADDW, a, b);
+    }
+
     @Override
     protected Variable emitSub(LIRKind resultKind, Value a, Value b, boolean setFlags) {
-        return unsupported("Integer subtraction");
+        GraalError.guarantee(!setFlags, "Flag-setting subtraction is not implemented in M1");
+        return emitBinary(resultKind, RISCV64ArithmeticOp.Op.SUB, RISCV64ArithmeticOp.Op.SUBW, a, b);
     }
 
     @Override
     public Value emitNegate(Value input, boolean setFlags) {
-        return unsupported("Negation");
+        GraalError.guarantee(!setFlags, "Flag-setting negation is not implemented in M1");
+        LIRKind kind = LIRKind.combine(input);
+        Variable result = getLIRGen().newVariable(kind);
+        getLIRGen().append(new RISCV64ArithmeticOp.NegateOp(isWordResult(kind), result, asAllocatable(input)));
+        return result;
     }
 
     @Override
     public Value emitMul(Value a, Value b, boolean setFlags) {
-        return unsupported("Multiplication");
+        GraalError.guarantee(!setFlags, "Flag-setting multiplication is not implemented in M1");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.MUL, RISCV64ArithmeticOp.Op.MULW, a, b);
     }
 
     @Override
@@ -90,42 +112,45 @@ public class RISCV64ArithmeticLIRGenerator extends ArithmeticLIRGenerator {
 
     @Override
     public Value emitDiv(Value a, Value b, LIRFrameState state) {
-        return unsupported("Division");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.DIV, RISCV64ArithmeticOp.Op.DIVW, a, b);
     }
 
     @Override
     public Value emitRem(Value a, Value b, LIRFrameState state) {
-        return unsupported("Remainder");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.REM, RISCV64ArithmeticOp.Op.REMW, a, b);
     }
 
     @Override
     public Value emitUDiv(Value a, Value b, LIRFrameState state) {
-        return unsupported("Unsigned division");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.DIVU, RISCV64ArithmeticOp.Op.DIVUW, a, b);
     }
 
     @Override
     public Value emitURem(Value a, Value b, LIRFrameState state) {
-        return unsupported("Unsigned remainder");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.REMU, RISCV64ArithmeticOp.Op.REMUW, a, b);
     }
 
     @Override
     public Value emitNot(Value input) {
-        return unsupported("Bitwise not");
+        LIRKind kind = LIRKind.combine(input);
+        Variable result = getLIRGen().newVariable(kind);
+        getLIRGen().append(new RISCV64ArithmeticOp.NotOp(result, asAllocatable(input)));
+        return result;
     }
 
     @Override
     public Value emitAnd(Value a, Value b) {
-        return unsupported("Bitwise and");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.AND, RISCV64ArithmeticOp.Op.AND, a, b);
     }
 
     @Override
     public Value emitOr(Value a, Value b) {
-        return unsupported("Bitwise or");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.OR, RISCV64ArithmeticOp.Op.OR, a, b);
     }
 
     @Override
     public Value emitXor(Value a, Value b) {
-        return unsupported("Bitwise xor");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.XOR, RISCV64ArithmeticOp.Op.XOR, a, b);
     }
 
     @Override
@@ -135,17 +160,17 @@ public class RISCV64ArithmeticLIRGenerator extends ArithmeticLIRGenerator {
 
     @Override
     public Value emitShl(Value a, Value b) {
-        return unsupported("Left shift");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.SLL, RISCV64ArithmeticOp.Op.SLLW, a, b);
     }
 
     @Override
     public Value emitShr(Value a, Value b) {
-        return unsupported("Arithmetic right shift");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.SRA, RISCV64ArithmeticOp.Op.SRAW, a, b);
     }
 
     @Override
     public Value emitUShr(Value a, Value b) {
-        return unsupported("Unsigned right shift");
+        return emitBinary(LIRKind.combine(a, b), RISCV64ArithmeticOp.Op.SRL, RISCV64ArithmeticOp.Op.SRLW, a, b);
     }
 
     @Override
@@ -160,17 +185,47 @@ public class RISCV64ArithmeticLIRGenerator extends ArithmeticLIRGenerator {
 
     @Override
     public Value emitNarrow(Value inputVal, int bits) {
-        return unsupported("Narrowing conversion");
+        GraalError.guarantee(isNumericInteger(inputVal.getPlatformKind()), "Expected integer input: %s", inputVal);
+        if (inputVal.getPlatformKind() == RISCV64Kind.QWORD && bits <= 32) {
+            LIRKind resultKind = LIRKind.combine(inputVal).changeType(kindForBits(bits));
+            return new CastValue(resultKind, asAllocatable(inputVal));
+        }
+        return inputVal;
     }
 
     @Override
     public Value emitSignExtend(Value inputVal, int fromBits, int toBits) {
-        return unsupported("Sign extension");
+        GraalError.guarantee(fromBits <= toBits && toBits <= 64, "Invalid extension: %d -> %d", fromBits, toBits);
+        if (fromBits == toBits) {
+            return inputVal;
+        }
+        LIRKind resultKind = LIRKind.combine(inputVal).changeType(kindForBits(toBits));
+        Variable result = getLIRGen().newVariable(resultKind);
+        getLIRGen().append(new RISCV64ArithmeticOp.ExtendOp(result, asAllocatable(inputVal), fromBits, true));
+        return result;
     }
 
     @Override
     public Value emitZeroExtend(Value inputVal, int fromBits, int toBits, boolean requiresExplicitZeroExtend, boolean requiresLIRKindChange) {
-        return unsupported("Zero extension");
+        GraalError.guarantee(fromBits <= toBits && toBits <= 64, "Invalid extension: %d -> %d", fromBits, toBits);
+        if (fromBits == toBits) {
+            return inputVal;
+        }
+        LIRKind resultKind = LIRKind.combine(inputVal).changeType(kindForBits(toBits));
+        Variable result = getLIRGen().newVariable(resultKind);
+        getLIRGen().append(new RISCV64ArithmeticOp.ExtendOp(result, asAllocatable(inputVal), fromBits, false));
+        return result;
+    }
+
+    private static RISCV64Kind kindForBits(int bits) {
+        if (bits <= 8) {
+            return RISCV64Kind.BYTE;
+        } else if (bits <= 16) {
+            return RISCV64Kind.WORD;
+        } else if (bits <= 32) {
+            return RISCV64Kind.DWORD;
+        }
+        return RISCV64Kind.QWORD;
     }
 
     @Override
@@ -210,12 +265,26 @@ public class RISCV64ArithmeticLIRGenerator extends ArithmeticLIRGenerator {
 
     @Override
     public Variable emitLoad(LIRKind kind, Value address, LIRFrameState state, MemoryOrderMode memoryOrder, MemoryExtendKind extendKind) {
-        return unsupported("Load");
+        GraalError.guarantee(memoryOrder == MemoryOrderMode.PLAIN, "Only plain loads are implemented in M1: %s", memoryOrder);
+        RISCV64Kind memoryKind = (RISCV64Kind) kind.getPlatformKind();
+        GraalError.guarantee(memoryKind.isInteger(), "Only integer loads are implemented in M1: %s", memoryKind);
+        LIRKind resultKind = getLIRGen().toRegisterKind(kind);
+        if (extendKind.isExtended()) {
+            resultKind = kind.changeType(extendKind.getExtendedBitSize() <= 32 ? RISCV64Kind.DWORD : RISCV64Kind.QWORD);
+        }
+        Variable result = getLIRGen().newVariable(resultKind);
+        RISCV64AddressValue loadAddress = getLIRGen().asAddressValue(address);
+        getLIRGen().append(new RISCV64MemoryOp.LoadOp(memoryKind, extendKind.isZeroExtend(), result, loadAddress, state));
+        return result;
     }
 
     @Override
     public void emitStore(ValueKind<?> kind, Value address, Value input, LIRFrameState state, MemoryOrderMode memoryOrder) {
-        throw GraalError.unimplemented("Store is not implemented in the M1 RISC-V backend");
+        GraalError.guarantee(memoryOrder == MemoryOrderMode.PLAIN, "Only plain stores are implemented in M1: %s", memoryOrder);
+        RISCV64Kind memoryKind = (RISCV64Kind) kind.getPlatformKind();
+        GraalError.guarantee(memoryKind.isInteger(), "Only integer stores are implemented in M1: %s", memoryKind);
+        RISCV64AddressValue storeAddress = getLIRGen().asAddressValue(address);
+        getLIRGen().append(new RISCV64MemoryOp.StoreOp(memoryKind, storeAddress, asAllocatable(input), state));
     }
 
     @Override

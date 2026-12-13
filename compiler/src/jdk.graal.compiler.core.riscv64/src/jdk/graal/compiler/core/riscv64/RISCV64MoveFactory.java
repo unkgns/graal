@@ -33,6 +33,7 @@ import jdk.graal.compiler.lir.gen.MoveFactory;
 import jdk.graal.compiler.lir.riscv64.RISCV64Move;
 import jdk.vm.ci.meta.AllocatableValue;
 import jdk.vm.ci.meta.Constant;
+import jdk.vm.ci.meta.JavaConstant;
 import jdk.vm.ci.meta.Value;
 
 public class RISCV64MoveFactory extends MoveFactory {
@@ -63,7 +64,10 @@ public class RISCV64MoveFactory extends MoveFactory {
 
     @Override
     public LIRInstruction createLoad(AllocatableValue result, Constant input) {
-        throw GraalError.unimplemented(String.format("Constant loads are not implemented in M1: %s -> %s", input, result));
+        if (input instanceof JavaConstant javaConstant) {
+            return new RISCV64Move.LoadInlineConstant(javaConstant, result);
+        }
+        throw GraalError.shouldNotReachHere("Unsupported constant: " + input);
     }
 
     @Override

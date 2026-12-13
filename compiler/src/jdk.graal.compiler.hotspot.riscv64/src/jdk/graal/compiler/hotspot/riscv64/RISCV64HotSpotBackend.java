@@ -62,8 +62,9 @@ import jdk.vm.ci.meta.ResolvedJavaMethod;
 import jdk.vm.ci.riscv64.RISCV64;
 
 /**
- * Minimal RISC-V HotSpot backend for M1. It supports leaf methods composed of register moves and
- * integer addition.
+ * Minimal RISC-V HotSpot backend for M1. It supports leaf methods composed of scalar integer
+ * arithmetic, register moves, and plain integer loads and stores. Branches and safepoints are not
+ * implemented yet.
  */
 public class RISCV64HotSpotBackend extends HotSpotHostBackend implements LIRGenerationProvider {
 
