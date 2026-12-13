@@ -231,6 +231,13 @@ suite = {
       "dependencies" : [
         "jdk.graal.compiler",
       ],
+      "requiresConcealed" : {
+        "jdk.internal.vm.ci" : [
+          "jdk.vm.ci.code",
+          "jdk.vm.ci.meta",
+          "jdk.vm.ci.riscv64",
+        ],
+      },
       "checkPackagePrefix": "false",
       "checkstyle" : "jdk.graal.compiler",
       "javaCompliance" : "21+",
