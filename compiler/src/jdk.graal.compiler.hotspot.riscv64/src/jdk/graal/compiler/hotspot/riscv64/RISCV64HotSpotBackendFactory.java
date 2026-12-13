@@ -98,7 +98,7 @@ public class RISCV64HotSpotBackendFactory extends HotSpotBackendFactory {
 
     @Override
     protected HotSpotBackend createBackend(GraalHotSpotVMConfig config, HotSpotGraalRuntimeProvider runtime, HotSpotProviders providers) {
-        return new RISCV64HotSpotBackend(runtime, providers);
+        return new RISCV64HotSpotBackend(config, runtime, providers);
     }
 
     @Override

@@ -25,7 +25,6 @@
 package jdk.graal.compiler.hotspot.riscv64;
 
 import jdk.graal.compiler.core.riscv64.RISCV64LoweringProviderMixin;
-import jdk.graal.compiler.debug.GraalError;
 import jdk.graal.compiler.graph.Node;
 import jdk.graal.compiler.hotspot.HotSpotGraalRuntimeProvider;
 import jdk.graal.compiler.hotspot.meta.DefaultHotSpotLoweringProvider;
@@ -48,7 +47,7 @@ public class RISCV64HotSpotLoweringProvider extends DefaultHotSpotLoweringProvid
 
     @Override
     public void lower(Node n, LoweringTool tool) {
-        throw GraalError.unimplementedOverride();
+        super.lower(n, tool);
     }
 
 }
